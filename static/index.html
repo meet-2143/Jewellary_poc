@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jewellery Studio POC</title>
+<style>
+  :root { --bg:#14110f; --card:#1f1b18; --line:#3a332d; --gold:#d4af6a; --text:#f2ece4; --muted:#9d9387; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:18px 24px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:20px; color:var(--gold); }
+  header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+  main { display:grid; grid-template-columns:380px 1fr; gap:20px; padding:20px 24px; max-width:1200px; margin:auto; }
+  @media (max-width:860px){ main{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:12px 0 4px; }
+  select,input[type=text],textarea { width:100%; padding:9px; background:#120f0d; color:var(--text); border:1px solid var(--line); border-radius:8px; font:inherit; }
+  textarea { resize:vertical; min-height:60px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button { margin-top:16px; width:100%; padding:12px; border:0; border-radius:8px; background:var(--gold); color:#1a1408; font-weight:700; font-size:15px; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--gold); border:1px solid var(--line); margin-top:8px; padding:8px; font-size:13px; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .imgs { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .imgs figure { margin:0; }
+  .imgs img { width:100%; border-radius:10px; border:1px solid var(--line); background:#0d0b0a; min-height:160px; object-fit:contain; }
+  figcaption { font-size:12px; color:var(--muted); margin-top:6px; text-align:center; }
+  pre { white-space:pre-wrap; font-size:12px; color:var(--muted); background:#120f0d; padding:10px; border-radius:8px; border:1px solid var(--line); max-height:220px; overflow:auto; }
+  #status { margin-top:12px; font-size:13px; }
+  .err { color:#ff8a80; } .ok { color:#9be7a5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Jewellery Studio POC</h1>
+  <p>Upload a jewellery photo, pick a segment and style, get a studio-ready shot from Gemini (Nano Banana).</p>
+</header>
+<main>
+  <section class="card">
+    <label>Jewellery photo</label>
+    <input type="file" id="image" accept="image/*">
+
+    <label>User segment</label>
+    <select id="segment"></select>
+
+    <div class="row">
+      <div><label>Jewellery type</label><select id="jewellery_type"></select></div>
+      <div><label>Aspect ratio</label><select id="aspect_ratio"></select></div>
+    </div>
+    <div class="row">
+      <div><label>Scene / style</label><select id="style"></select></div>
+      <div><label>Occasion</label><select id="occasion"></select></div>
+    </div>
+
+    <label>Shop name (optional)</label>
+    <input type="text" id="shop_name" placeholder="e.g. Radhe Jewellers">
+    <label>Headline (optional)</label>
+    <input type="text" id="headline" placeholder="e.g. Royal Heritage">
+    <label>Offer text (optional)</label>
+    <input type="text" id="offer_text" placeholder="e.g. Flat 0% making charges">
+    <label>Extra request (optional)</label>
+    <textarea id="extra" placeholder="e.g. make it feel royal, warm golden light"></textarea>
+
+    <label>Model id (blank = server default)</label>
+    <input type="text" id="model" placeholder="gemini-2.5-flash-image">
+
+    <button id="go">Generate studio shot</button>
+    <button class="secondary" id="peek">Preview prompt only</button>
+    <div id="status"></div>
+  </section>
+
+  <section>
+    <div class="card">
+      <div class="imgs">
+        <figure><img id="orig" alt=""><figcaption>Original</figcaption></figure>
+        <figure><img id="result" alt=""><figcaption id="rescap">Result</figcaption></figure>
+      </div>
+      <p style="font-size:12px;color:var(--muted)">Compare the two carefully: metal tone, stone colour/count and design details must match.</p>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <label style="margin-top:0">Final prompt sent to the model</label>
+      <pre id="prompt">(generate or preview to see it)</pre>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const pretty = s => s.replace(/_/g, ' ');
+
+function fill(sel, items) {
+  const entries = Array.isArray(items) ? items.map(i => [i, pretty(i)]) : Object.entries(items);
+  $(sel).innerHTML = entries.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+}
+
+async function init() {
+  const o = await (await fetch('/api/options')).json();
+  fill('segment', o.segments); fill('style', o.styles); fill('occasion', o.occasions);
+  fill('jewellery_type', o.jewellery_types); fill('aspect_ratio', o.aspect_ratios);
+  $('model').placeholder = o.default_model;
+}
+
+function formData(withImage) {
+  const fd = new FormData();
+  ['segment','style','occasion','jewellery_type','aspect_ratio','model','shop_name','headline','offer_text','extra']
+    .forEach(k => fd.append(k, $(k).value));
+  if (withImage) fd.append('image', $('image').files[0]);
+  return fd;
+}
+
+$('image').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) $('orig').src = URL.createObjectURL(f);
+});
+
+$('peek').onclick = async () => {
+  const r = await fetch('/api/preview-prompt', { method:'POST', body: formData(false) });
+  $('prompt').textContent = (await r.json()).prompt;
+};
+
+$('go').onclick = async () => {
+  if (!$('image').files[0]) { $('status').innerHTML = '<span class="err">Choose a photo first.</span>'; return; }
+  $('go').disabled = true;
+  $('status').textContent = 'Generating... this can take 10-40 seconds.';
+  try {
+    const r = await fetch('/api/generate', { method:'POST', body: formData(true) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || 'Request failed');
+    $('result').src = j.image;
+    $('rescap').textContent = `Result (${j.seconds}s) - saved ${j.saved_as}`;
+    $('prompt').textContent = j.prompt;
+    $('status').innerHTML = '<span class="ok">Done.</span>';
+  } catch (e) {
+    $('status').innerHTML = `<span class="err">${e.message}</span>`;
+  } finally { $('go').disabled = false; }
+};
+
+init();
+</script>
+</body>
+</html>
