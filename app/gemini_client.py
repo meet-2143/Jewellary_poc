@@ -19,8 +19,11 @@ def _client():
     return genai.Client(api_key=key)
 
 
-def generate_image(*, prompt: str, image_bytes: bytes, mime_type: str, model: str, aspect_ratio: str) -> bytes:
-    """Send product photo + prompt to a Gemini image model, return PNG bytes."""
+def generate_image(*, prompt: str, images: list[tuple[bytes, str]], model: str, aspect_ratio: str) -> bytes:
+    """Send product photo(s) + prompt to a Gemini image model, return PNG bytes.
+
+    `images` is a list of (bytes, mime_type), one per jewellery product.
+    """
     from google.genai import types
 
     client = _client()
@@ -32,12 +35,9 @@ def generate_image(*, prompt: str, image_bytes: bytes, mime_type: str, model: st
     except Exception:  # older SDKs without image_config
         config = types.GenerateContentConfig(response_modalities=["IMAGE"])
 
+    contents = [prompt] + [types.Part.from_bytes(data=b, mime_type=m) for b, m in images]
     try:
-        resp = client.models.generate_content(
-            model=model,
-            contents=[prompt, types.Part.from_bytes(data=image_bytes, mime_type=mime_type)],
-            config=config,
-        )
+        resp = client.models.generate_content(model=model, contents=contents, config=config)
     except Exception as e:
         raise GenerationError(f"Gemini API error: {e}") from e
 

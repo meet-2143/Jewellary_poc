@@ -11,21 +11,26 @@
   header { padding:18px 24px; border-bottom:1px solid var(--line); }
   header h1 { margin:0; font-size:20px; color:var(--gold); }
   header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
-  main { display:grid; grid-template-columns:380px 1fr; gap:20px; padding:20px 24px; max-width:1200px; margin:auto; }
+  main { display:grid; grid-template-columns:400px 1fr; gap:20px; padding:20px 24px; max-width:1240px; margin:auto; align-items:start; }
   @media (max-width:860px){ main{ grid-template-columns:1fr; } }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
   label { display:block; font-size:12px; color:var(--muted); margin:12px 0 4px; }
   select,input[type=text],textarea { width:100%; padding:9px; background:#120f0d; color:var(--text); border:1px solid var(--line); border-radius:8px; font:inherit; }
   textarea { resize:vertical; min-height:60px; }
+  .orow { display:grid; grid-template-columns:1fr 92px 70px; gap:6px; margin-bottom:6px; }
+  .orow input[type=file] { min-width:0; font-size:11px; }
   .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  h3 { margin:18px 0 0; font-size:13px; color:var(--gold); border-top:1px solid var(--line); padding-top:12px; }
   button { margin-top:16px; width:100%; padding:12px; border:0; border-radius:8px; background:var(--gold); color:#1a1408; font-weight:700; font-size:15px; cursor:pointer; }
   button.secondary { background:transparent; color:var(--gold); border:1px solid var(--line); margin-top:8px; padding:8px; font-size:13px; }
   button:disabled { opacity:.5; cursor:wait; }
-  .imgs { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-  .imgs figure { margin:0; }
-  .imgs img { width:100%; border-radius:10px; border:1px solid var(--line); background:#0d0b0a; min-height:160px; object-fit:contain; }
-  figcaption { font-size:12px; color:var(--muted); margin-top:6px; text-align:center; }
-  pre { white-space:pre-wrap; font-size:12px; color:var(--muted); background:#120f0d; padding:10px; border-radius:8px; border:1px solid var(--line); max-height:220px; overflow:auto; }
+  .compare { display:grid; grid-template-columns:130px 1fr; gap:14px; }
+  .thumbs { display:flex; flex-direction:column; gap:8px; }
+  .thumbs img { width:100%; border-radius:8px; border:1px solid var(--line); }
+  #result { width:100%; max-height:80vh; object-fit:contain; border-radius:10px; border:1px solid var(--line); background:#0d0b0a; min-height:200px; }
+  figcaption, .hint { font-size:12px; color:var(--muted); margin-top:6px; }
+  figure { margin:0; }
+  pre { white-space:pre-wrap; font-size:12px; color:var(--muted); background:#120f0d; padding:10px; border-radius:8px; border:1px solid var(--line); max-height:260px; overflow:auto; }
   #status { margin-top:12px; font-size:13px; }
   .err { color:#ff8a80; } .ok { color:#9be7a5; }
 </style>
@@ -33,12 +38,25 @@
 <body>
 <header>
   <h1>Jewellery Studio POC</h1>
-  <p>Upload a jewellery photo, pick a segment and style, get a studio-ready shot from Gemini (Nano Banana).</p>
+  <p>Upload jewellery photos, pick a template, get a finished campaign creative from Gemini (Nano Banana).</p>
 </header>
 <main>
   <section class="card">
-    <label>Jewellery photo</label>
-    <input type="file" id="image" accept="image/*">
+    <label style="margin-top:0">Start from a template</label>
+    <select id="preset"><option value="">(choose to pre-fill the options below)</option></select>
+
+    <label>Jewellery photos (1 to 4 pieces)</label>
+    <input type="file" id="images" accept="image/*" multiple>
+
+    <h3>Your own images (pasted on exactly, never redrawn by the AI)</h3>
+    <label>Shop logo (PNG with transparent background is best)</label>
+    <div class="row">
+      <input type="file" id="logo" accept="image/*">
+      <select id="logo_position"></select>
+    </div>
+    <label>Extra images: hallmark badge, QR code, certificate, offer sticker (up to 3)</label>
+    <div id="overlay_rows"></div>
+    <div class="hint">Pick different positions for the logo, badges and text so they do not overlap. Regional text is wide, so keep the corners next to it free.</div>
 
     <label>User segment</label>
     <select id="segment"></select>
@@ -52,30 +70,55 @@
       <div><label>Occasion</label><select id="occasion"></select></div>
     </div>
 
-    <label>Shop name (optional)</label>
+    <h3>Text on the image</h3>
+    <label>Shop name (used only when there is no logo)</label>
     <input type="text" id="shop_name" placeholder="e.g. Radhe Jewellers">
-    <label>Headline (optional)</label>
-    <input type="text" id="headline" placeholder="e.g. Royal Heritage">
-    <label>Offer text (optional)</label>
+    <label>Headline</label>
+    <input type="text" id="headline" placeholder="e.g. Royal Heritage, or Gujarati / Hindi text">
+    <label>Headline lettering</label>
+    <select id="headline_style"></select>
+    <label>Regional-language text (kept exactly as you type it)</label>
+    <textarea id="regional_text" placeholder="કષ્ટભંજન દેવ હનુમાન&#10;(Gujarati, Hindi, Marathi, Tamil... one line per row)"></textarea>
+    <div class="row">
+      <div><label>Position</label><select id="regional_position"></select></div>
+      <div><label>Colour</label><select id="regional_style"></select></div>
+    </div>
+    <label>Offer text</label>
     <input type="text" id="offer_text" placeholder="e.g. Flat 0% making charges">
-    <label>Extra request (optional)</label>
-    <textarea id="extra" placeholder="e.g. make it feel royal, warm golden light"></textarea>
+    <label>Event details (one line each)</label>
+    <textarea id="event_details" placeholder="IIJS Signature 2027&#10;7th to 10th Jan 2027&#10;Jio World Convention Centre, Mumbai&#10;Stall No: A-2B"></textarea>
 
+    <h3>Contact footer</h3>
+    <label>Address</label>
+    <input type="text" id="address" placeholder="A-12, Jay Ashapuri Soc., Varachha, Surat">
+    <div class="row">
+      <div><label>Phone</label><input type="text" id="phone" placeholder="+91 98765 43210"></div>
+      <div><label>Instagram</label><input type="text" id="instagram" placeholder="yourshop_"></div>
+    </div>
+    <label>Facebook</label>
+    <input type="text" id="facebook" placeholder="yourshop">
+
+    <h3>Advanced</h3>
+    <label>Extra request</label>
+    <textarea id="extra" placeholder="e.g. make it feel royal, warm golden light"></textarea>
     <label>Model id (blank = server default)</label>
     <input type="text" id="model" placeholder="gemini-2.5-flash-image">
 
-    <button id="go">Generate studio shot</button>
+    <button id="go">Generate creative</button>
     <button class="secondary" id="peek">Preview prompt only</button>
     <div id="status"></div>
   </section>
 
   <section>
     <div class="card">
-      <div class="imgs">
-        <figure><img id="orig" alt=""><figcaption>Original</figcaption></figure>
-        <figure><img id="result" alt=""><figcaption id="rescap">Result</figcaption></figure>
+      <div class="compare">
+        <div class="thumbs" id="thumbs"></div>
+        <figure>
+          <img id="result" alt="">
+          <figcaption id="rescap">Result</figcaption>
+        </figure>
       </div>
-      <p style="font-size:12px;color:var(--muted)">Compare the two carefully: metal tone, stone colour/count and design details must match.</p>
+      <p class="hint">Compare with your originals: metal tone, stone colour/count and design details must match. Check every word of text, especially non-English scripts.</p>
     </div>
     <div class="card" style="margin-top:16px">
       <label style="margin-top:0">Final prompt sent to the model</label>
@@ -87,51 +130,100 @@
 <script>
 const $ = id => document.getElementById(id);
 const pretty = s => s.replace(/_/g, ' ');
+let presets = {}, maxImages = 4, maxOverlays = 3;
 
 function fill(sel, items) {
   const entries = Array.isArray(items) ? items.map(i => [i, pretty(i)]) : Object.entries(items);
   $(sel).innerHTML = entries.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+}
+function say(msg, cls) {
+  const s = $('status'); s.textContent = msg; s.className = cls || '';
 }
 
 async function init() {
   const o = await (await fetch('/api/options')).json();
   fill('segment', o.segments); fill('style', o.styles); fill('occasion', o.occasions);
   fill('jewellery_type', o.jewellery_types); fill('aspect_ratio', o.aspect_ratios);
+  fill('headline_style', o.headline_styles);
+  presets = o.presets; maxImages = o.max_images; maxOverlays = o.max_overlays;
+  fill('logo_position', o.positions); $('logo_position').value = 'top_center';
+  fill('regional_position', o.positions); $('regional_position').value = 'bottom_center';
+  fill('regional_style', o.text_styles);
+  const posOpts = o.positions.map(p => `<option value="${p}">${pretty(p)}</option>`).join('');
+  const sizeOpts = o.overlay_sizes.map(p => `<option value="${p}">${p}</option>`).join('');
+  $('overlay_rows').innerHTML = Array.from({ length: maxOverlays }, () =>
+    `<div class="orow"><input type="file" accept="image/*" class="ov_file">` +
+    `<select class="ov_pos">${posOpts}</select><select class="ov_size">${sizeOpts}</select></div>`).join('');
+  document.querySelectorAll('.ov_pos').forEach((el, i) => el.value = ['top_right', 'top_left', 'center'][i] || 'top_right');
+  document.querySelectorAll('.ov_size').forEach(el => el.value = 'small');
+  $('preset').insertAdjacentHTML('beforeend',
+    Object.entries(presets).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join(''));
   $('model').placeholder = o.default_model;
 }
 
-function formData(withImage) {
+$('preset').onchange = e => {
+  const p = presets[e.target.value]; if (!p) return;
+  ['segment', 'style', 'aspect_ratio', 'headline_style', 'jewellery_type'].forEach(k => { if (p[k]) $(k).value = p[k]; });
+};
+
+const TEXT_KEYS = ['segment','style','occasion','jewellery_type','shop_name','headline','headline_style',
+                   'offer_text','event_details','phone','instagram','facebook','address','extra',
+                   'regional_text','regional_position','regional_style'];
+
+function formData(withFiles) {
   const fd = new FormData();
-  ['segment','style','occasion','jewellery_type','aspect_ratio','model','shop_name','headline','offer_text','extra']
-    .forEach(k => fd.append(k, $(k).value));
-  if (withImage) fd.append('image', $('image').files[0]);
+  TEXT_KEYS.forEach(k => fd.append(k, $(k).value));
+  const files = [...$('images').files];
+  const hasLogo = $('logo').files.length > 0;
+  const rows = [...document.querySelectorAll('.orow')].filter(r => r.querySelector('.ov_file').files.length);
+  if (withFiles) {
+    fd.append('aspect_ratio', $('aspect_ratio').value);
+    fd.append('model', $('model').value);
+    files.forEach(f => fd.append('images', f));
+    if (hasLogo) { fd.append('logo', $('logo').files[0]); fd.append('logo_position', $('logo_position').value); }
+    rows.forEach(r => {
+      fd.append('overlays', r.querySelector('.ov_file').files[0]);
+      fd.append('overlay_positions', r.querySelector('.ov_pos').value);
+      fd.append('overlay_sizes', r.querySelector('.ov_size').value);
+    });
+  } else {
+    fd.append('n_products', Math.max(1, files.length));
+    if (hasLogo) fd.append('logo_position', $('logo_position').value);
+    rows.forEach(r => fd.append('overlay_positions', r.querySelector('.ov_pos').value));
+  }
   return fd;
 }
 
-$('image').addEventListener('change', e => {
-  const f = e.target.files[0];
-  if (f) $('orig').src = URL.createObjectURL(f);
+$('images').addEventListener('change', e => {
+  const files = [...e.target.files];
+  if (files.length > maxImages) { say(`Max ${maxImages} photos. Only the first ${maxImages} will be used.`, 'err'); }
+  $('thumbs').innerHTML = '';
+  files.slice(0, maxImages).forEach(f => {
+    const img = document.createElement('img'); img.src = URL.createObjectURL(f); $('thumbs').appendChild(img);
+  });
 });
 
 $('peek').onclick = async () => {
-  const r = await fetch('/api/preview-prompt', { method:'POST', body: formData(false) });
-  $('prompt').textContent = (await r.json()).prompt;
+  const r = await fetch('/api/preview-prompt', { method: 'POST', body: formData(false) });
+  const j = await r.json();
+  $('prompt').textContent = r.ok ? j.prompt : (j.detail || 'Request failed');
 };
 
 $('go').onclick = async () => {
-  if (!$('image').files[0]) { $('status').innerHTML = '<span class="err">Choose a photo first.</span>'; return; }
+  if (!$('images').files.length) { say('Choose at least one photo first.', 'err'); return; }
+  if ($('images').files.length > maxImages) { say(`Choose at most ${maxImages} photos.`, 'err'); return; }
   $('go').disabled = true;
-  $('status').textContent = 'Generating... this can take 10-40 seconds.';
+  say('Generating... this can take 10-60 seconds.');
   try {
-    const r = await fetch('/api/generate', { method:'POST', body: formData(true) });
+    const r = await fetch('/api/generate', { method: 'POST', body: formData(true) });
     const j = await r.json();
-    if (!r.ok) throw new Error(j.detail || 'Request failed');
+    if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail));
     $('result').src = j.image;
-    $('rescap').textContent = `Result (${j.seconds}s) - saved ${j.saved_as}`;
+    $('rescap').textContent = `Result (${j.seconds}s${j.logo_applied ? ', logo added' : ''}${j.overlays_applied ? `, ${j.overlays_applied} extra image(s)` : ''}${j.regional_text_applied ? ', regional text drawn exactly' : ''}) saved as ${j.saved_as}`;
     $('prompt').textContent = j.prompt;
-    $('status').innerHTML = '<span class="ok">Done.</span>';
+    say('Done.', 'ok');
   } catch (e) {
-    $('status').innerHTML = `<span class="err">${e.message}</span>`;
+    say(e.message, 'err');
   } finally { $('go').disabled = false; }
 };
 

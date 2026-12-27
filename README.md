@@ -27,6 +27,16 @@ Open http://127.0.0.1:8000
 
 Set `GEMINI_IMAGE_MODEL` in `.env` or type a model id in the UI. Model ids change often, so check Google's current list (Nano Banana 2 / Pro ids differ from the default `gemini-2.5-flash-image`).
 
+## Your own logo, images and regional text
+
+Image models redraw logos badly and garble non-English scripts (a Gujarati headline came out with different letters in testing), so these are added by the server after generation, exactly as supplied:
+
+- **Shop logo**: upload it and pick a position. It is pasted on as-is. PNG with transparency is best; a flat-coloured background is removed automatically.
+- **Extra images** (up to 3): hallmark badge, QR code, certificate, offer sticker. Choose a position and size for each.
+- **Regional-language text**: typed text is drawn with correct Indic shaping (Gujarati, Hindi, Marathi, Tamil...). On Windows it uses the built-in Nirmala UI font. On Linux/macOS install Noto Sans for your script or set `REGIONAL_FONT_PATH` in `.env`.
+
+The model is told to leave those areas empty, so nothing collides. Pick different positions for each element.
+
 ## What to test
 
 Run 15-20 real jewellery photos and check whether metal tone, stone colour/count and design details stay identical. If they drift, the next step is a cutout + composite pipeline (segment the product, generate only the background, paste the original pixels back).
